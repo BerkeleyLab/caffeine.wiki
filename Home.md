@@ -2,8 +2,8 @@ Coarray Memory Allocation
 =========================
 
 The compiler is responsible for 
-* Allocating a nonallocatable, local coarray upon entry to a procedure
-* Deallocating a nonallocatable, local coarray upon exiting a procedure
+* Allocating any nonallocatable coarrays upon program initiation
+* Deallocating any allocatable, local coarrays upon exiting a procedure or `block` construct
 
 Behaviors required for coarray memory allocations
 -------------------------------------------------
