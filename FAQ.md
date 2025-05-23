@@ -14,6 +14,17 @@ It may also be needed when invoking a procedure with a coarray dummy argument th
 
 `alias_lcobounds` and `alias_ucobounds` determine the cobounds for the returned `alias_handle`. The alias is not bound to any particular team, although of course later indexing into the alias using `prif_image_index()` will be relative to some team.
 
+### How does one create the coarray for `prif_critical`?
+
+
+Basically the coarray should be allocated by the initial team using a call analogous to:
+
+```fortran
+prif_allocate_coarray(lcobounds=[1], ucobounds=[num_images()], size_in_bytes=sizeof(prif_critical_type) ) 
+```
+
+The compiler is free to either create one `prif_critical_type` coarray per `CRITICAL` construct, or take the simpler approach of having exactly one `prif_critical_type` coarray for the whole program and conflating all the `CRITICAL` constructs together (which oversynchronizes, but is still a valid implementation). I'd suggest the latter approach for simplicity in your initial implementation, especially since `CRITICAL` is not a heavily used feature.
+
 ### What is the use case for the `cdata` argument to `prif_co_reduce`?
 
 The short answer is that if your code generation has no need for context information, then you can simply pass a null pointer for `cdata`.
