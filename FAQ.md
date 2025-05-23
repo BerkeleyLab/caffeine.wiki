@@ -2,7 +2,19 @@
 
 ## PRIF Questions
 
-### What is the point of the `cdata` argument to `prif_co_reduce`?
+### What is the use case for `prif_alias_{create,destroy}`
+
+These are needed whenever the user invokes a language feature that requires remapping the cobounds of an existing coarray. 
+
+This can optionally happen in a `CHANGE TEAM` construct, if the user included a _coarray-association-list_ in the `CHANGE TEAM` invocation. However not every `CHANGE TEAM` needs this. 
+
+It may also be needed when invoking a procedure with a coarray dummy argument that specifies different cobounds. See F23 15.5.2.9 "Coarray dummy variables":
+
+<img src="https://github.com/user-attachments/assets/5dd9c83f-3083-46fe-aae6-f9c6f5e1d9c4" width="50%"/>
+
+`alias_lcobounds` and `alias_ucobounds` determine the cobounds for the returned `alias_handle`. The alias is not bound to any particular team, although of course later indexing into the alias using `prif_image_index()` will be relative to some team.
+
+### What is the use case for the `cdata` argument to `prif_co_reduce`?
 
 The short answer is that if your code generation has no need for context information, then you can simply pass a null pointer for `cdata`.
 
