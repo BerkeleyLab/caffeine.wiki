@@ -1,6 +1,22 @@
 # Caffeine/PRIF FAQ
 
 ## PRIF Questions
+ 
+### Why don't the PRIF RMA procedures (`prif_put`, `prif_get`, etc) take team arguments?
+
+Fortran has a rich syntax for image selectors that are used in coindexed access. In the fully general case of a coarray with corank > 1, the image selector includes a list of cosubscripts, and can also include zero or more of a team selector (`TEAM=` or `TEAM_NUMBER=`), a notify variable (`NOTIFY=`), or even a stat argument (`STAT=`):
+
+<img width="783" height="391" alt="image" src="https://github.com/user-attachments/assets/2226cec1-d489-45f0-be3d-8913cbcea22f" />
+
+The PRIF RMA put routines include `_notify` variants to handle the notify variable (`NOTIFY=`), because it affects the communication semantics of the coindexed put.  However all the handling of cosubscripts has been factored out of the PRIF RMA subroutines, which only accept an image number relative to the initial team. That image number should be obtained through separate calls to PRIF (usually `prif_initial_team_index`).
+
+<img width="1095" height="213" alt="image" src="https://github.com/user-attachments/assets/b3a51d28-8725-42b9-8933-72e87b76ab15" />
+
+To understand why, first it's important to understand that a cosubscript is not an image number. In general cosubscripts are multi-dimensional and a coarray descriptor may have any arbitrary cobounds (where in particular, the colbounds need not be equal to 1). 
+
+Before any coindexed access can be performed at runtime, the list of cosubscripts must be translated into the corresponding image number in the initial team. The provided cosubscripts must first be interpreted relative to the cobounds in the coarray descriptor, to compute a scalar 1-based image offset. Next, that image offset must be interpreted relative to the correct team, which is either provided explicitly in the image selector (`TEAM=` or `TEAM_NUMBER=`) or otherwise the current team, in order to identify the image number in the initial team for use in communication. This process can entail non-trivial computational overheads. If the prif RMA routines accepted cosubscript and team arguments, then those overheads would be inextricably baked into every coindexed access. 
+
+PRIF encapsulates the conversion of cosubscripts into initial team image index as a separate PRIF call, which enables some compiler optimization of the translation overheads. For example, the compiler could identify repeated use of the same arguments to the coindexed expression and perform the translation once, potentially amortizing the translation overhead across many coindexed accesses. In some cases it may even be possible for a sufficiently powerful analysis to optimize the image translation overheads away entirely (notably for the important special case of corank==1 when the analysis can also statically determine the selected team is the initial team).
 
 ### What is the use case for `prif_alias_{create,destroy}`
 
