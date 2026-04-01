@@ -68,4 +68,4 @@ With these interface changes in place, we believe the C interop features in the 
 
 # Why does `prif_allocate_coarray` take final_func as `type(c_funptr)` instead of an optional procedure pointer?
 
-This is a workaround for a defect in recent releases of gfortran. In particular, [this compiler defect](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=113338) which affects all current releases of gfortran (up to 15.2) effectively (and incorrectly) prohibits declaration of the abstract interface required by `prif_allocate_coarray`. Making the proposed interface change in PRIF would render the `prif_allocate_coarray` subroutine unimplementable for current versions of gfortran.
+This was basically a design mistake in PRIF revisions through 0.7. PRIF revision 0.8 is expected to overhaul this interface and correct the mistake.
