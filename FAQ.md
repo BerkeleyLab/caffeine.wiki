@@ -69,3 +69,10 @@ With these interface changes in place, we believe the C interop features in the 
 # Why does `prif_allocate_coarray` take final_func as `type(c_funptr)` instead of an optional procedure pointer?
 
 This was basically a design mistake in PRIF revisions through 0.7. PRIF revision 0.8 is expected to overhaul this interface and correct the mistake.
+
+# Why are there separate dummy arguments for `errmsg` and `errmsg_alloc`?
+
+This is to handle a feature added in Fortran 2023 : 
+> A deferred-length allocatable _errmsg-variable_ is allocated by the processor to the length of the explanatory message.
+
+The `errmsg` argument to PRIF procedures handles the case where the user set `ERRMSG=nonallocatable_string` where the PRIF library just fills in the error message. The `errmsg_alloc` argument handles the case where the user set `ERRMSG=allocatable_string`, and the library needs to allocate space for the character string and then fill it in. It's not possible to declare a Fortran interface that handles both cases with a single INTENT(OUT) argument.
