@@ -32,7 +32,6 @@ It may also be needed when invoking a procedure with a coarray dummy argument th
 
 ### How does one create the coarray for `prif_critical`?
 
-
 Basically the coarray should be allocated by the initial team using a call analogous to:
 
 ```fortran
@@ -40,6 +39,19 @@ prif_allocate_coarray(lcobounds=[1], ucobounds=[num_images()], size_in_bytes=siz
 ```
 
 The compiler is free to either create one `prif_critical_type` coarray per `CRITICAL` construct, or take the simpler approach of having exactly one `prif_critical_type` coarray for the whole program and conflating all the `CRITICAL` constructs together (which oversynchronizes, but is still a valid implementation). I'd suggest the latter approach for simplicity in your initial implementation, especially since `CRITICAL` is not a heavily used feature.
+
+### What is the deal with `prif_critical_type`?
+
+<img width="1079" height="381" alt="image" src="https://github.com/user-attachments/assets/1f94d33a-7aa9-4dfb-af3b-bbf53ed4e412" />
+
+
+PRIF requires the compiler to allocate (at least one) coarray that is appropriately sized for `prif_critical_type` (conservatively, 64-bytes of zero-initialized memory), and pass it to the `prif_(end_)critical` calls:
+
+<img width="1163" height="573" alt="Image" src="https://github.com/user-attachments/assets/994065dc-04bc-4a0b-a439-1c9fb3cc69fd" />
+
+The `critical_coarray` basically serves as a "handle" for the syntactic location of the `CRITICAL` construct (think of it roughly like a mutex, although dynamically allocated and managed through a pointer). The compiler can choose to have one such `critical_coarray` per `CRITICAL` construct in the program, or one `critical_coarray` that conflates all the `CRITICAL` constructs in the program, or anything in between (e.g. one per program unit containing a `CRITICAL` construct); the main requirement is that any given `CRITICAL` construct always passes the same `critical_coarray`. There's no specific requirement on the scope or attributes of this coarray (that's a static property and the library is fully runtime). However because `critical_coarray` must be allocated collectively over the initial team, it makes the most sense to treat it as a `save` coarray and use that same machinery to ensure it's allocated at startup.
+
+The contents of the `prif_critical_type` representation are entirely opaque to the compiler while compiling user code (it's private to the PRIF library implementation), and (unlike some other PRIF types) there is no Fortran-level intrinsic type corresponding to `prif_critical_type`. The PRIF module does declare a `prif::prif_critical_type`, but that might be not visible during compilation of user code. The compiler only ever handles this type at a level of indirection through a `prif_coarray_handle`.
 
 ### What is the use case for the `cdata` argument to `prif_co_reduce`?
 
@@ -66,13 +78,14 @@ PRIF 0.5 also overhauled the interface to `prif_co_reduce`. The problems with th
 
 With these interface changes in place, we believe the C interop features in the Fortran standard guarantee sufficient information so that the PRIF collective subroutines can be portably implemented for any compliant compiler.
 
-# Why does `prif_allocate_coarray` take final_func as `type(c_funptr)` instead of an optional procedure pointer?
+### Why does `prif_allocate_coarray`in PRIF 0.7 take final_func as `type(c_funptr)` instead of an optional procedure pointer?
 
-This was basically a design mistake in PRIF revisions through 0.7. PRIF revision 0.8 is expected to overhaul this interface and correct the mistake.
+This was basically a design mistake in PRIF revisions through 0.7. PRIF revision 0.8 has overhauled this interface and corrected the mistake.
 
-# Why are there separate dummy arguments for `errmsg` and `errmsg_alloc`?
+### Why are there separate dummy arguments for `errmsg` and `errmsg_alloc`?
 
 This is to handle a feature added in Fortran 2023 : 
 > A deferred-length allocatable _errmsg-variable_ is allocated by the processor to the length of the explanatory message.
 
 The `errmsg` argument to PRIF procedures handles the case where the user set `ERRMSG=nonallocatable_string` where the PRIF library just fills in the error message. The `errmsg_alloc` argument handles the case where the user set `ERRMSG=allocatable_string`, and the library needs to allocate space for the character string and then fill it in. It's not possible to declare a Fortran interface that handles both cases with a single INTENT(OUT) argument.
+
