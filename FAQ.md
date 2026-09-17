@@ -18,6 +18,21 @@ Before any coindexed access can be performed at runtime, the list of cosubscript
 
 PRIF encapsulates the conversion of cosubscripts into initial team image index as a separate PRIF call, which enables some compiler optimization of the translation overheads. For example, the compiler could identify repeated use of the same arguments to the coindexed expression and perform the translation once, potentially amortizing the translation overhead across many coindexed accesses. In some cases it may even be possible for a sufficiently powerful analysis to optimize the image translation overheads away entirely (notably for the important special case of corank==1 when the analysis can also statically determine the selected team is the initial team).
 
+### Isn't `prif_num_images()` redundant with `prif_num_images_with_team()`? Why provide both?
+
+This is a deliberate design choice arising from the fact the Fortran standard contains some redundancies.
+`prif_num_images()` is technically redundant with `prif_num_images_with_team(prif_get_team())` or `prif_num_images_with_team_number(-1)`, in the analogous way that `NUM_IMAGES()` is technically redundant with `NUM_IMAGES(GET_TEAM())` or `NUM_IMAGES(-1)`.
+
+We felt it was more important to mirror the form of the Fortran intrinsics than to try to remove the minor redundancy, at least where there was little cost to doing so.
+
+There is similar redundancy in every Fortran intrinsic with an optional `TEAM` argument and every PRIF call with a dummy argument declared as:
+```
+type(prif_team_type), intent(in), optional :: team
+```
+because omitting the team is technically redundant with passing `prif_get_team()` (aka `GET_TEAM()`, the current team).
+
+Again, the idea was to mirror the Fortran language forms in order to help minimize the translation effort, anywhere there was no good reason to diverge. Also in this case it potentially means one fewer PRIF library crossing at the call point, which potentially helps to reduce runtime overheads for the translated code.
+
 ### What is the use case for `prif_alias_{create,destroy}`
 
 These are needed whenever the user invokes a language feature that requires remapping the cobounds of an existing coarray. 
